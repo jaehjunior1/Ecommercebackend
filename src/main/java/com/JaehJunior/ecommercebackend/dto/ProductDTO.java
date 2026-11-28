@@ -1,17 +1,32 @@
 package com.JaehJunior.ecommercebackend.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+
 public class ProductDTO {
 
+    @NotBlank(message = "Product name is required")
     private String name;
+
     private String description;
-    private double price;
+
+    @NotNull(message = "Price is required")
+    @PositiveOrZero(message = "Price cannot be negative")
+    private Double price;
+
+    @NotNull(message = "Quantity is required")
+    @PositiveOrZero(message = "Quantity cannot be negative")
     private Integer quantity;
+
+    @NotNull(message = "Category ID is required")
     private Long categoryId;
 
     public ProductDTO() {
     }
 
-    public ProductDTO(String name, String description, double price, Integer quantity, Long categoryId) {
+    public ProductDTO(String name, String description, Double price,
+                      Integer quantity, Long categoryId) {
         this.name = name;
         this.description = description;
         this.price = price;
@@ -35,11 +50,11 @@ public class ProductDTO {
         this.description = description;
     }
 
-    public double getPrice() {
+    public Double getPrice() {
         return price;
     }
 
-    public void setPrice(double price) {
+    public void setPrice(Double price) {
         this.price = price;
     }
 

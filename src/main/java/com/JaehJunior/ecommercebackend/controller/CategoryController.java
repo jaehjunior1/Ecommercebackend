@@ -7,6 +7,9 @@ import com.JaehJunior.ecommercebackend.entity.Category;
 import com.JaehJunior.ecommercebackend.service.CategoryService;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
 import java.util.List;
 
 @RestController
@@ -22,8 +25,12 @@ public class CategoryController {
     // CREATE CATEGORY
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
-    public Category createCategory(@Valid @RequestBody Category category) {
-        return categoryService.createCategory(category);
+    public ResponseEntity<Category> createCategory(
+            @Valid @RequestBody Category category) {
+
+        Category createdCategory = categoryService.createCategory(category);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(createdCategory);
     }
 
     // GET ALL CATEGORIES

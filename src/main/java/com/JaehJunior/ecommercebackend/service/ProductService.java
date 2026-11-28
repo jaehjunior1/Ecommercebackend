@@ -6,6 +6,8 @@ import com.JaehJunior.ecommercebackend.dto.ProductDTO;
 import com.JaehJunior.ecommercebackend.entity.Product;
 import com.JaehJunior.ecommercebackend.exception.ResourceNotFoundException;
 import com.JaehJunior.ecommercebackend.repository.ProductRepository;
+import com.JaehJunior.ecommercebackend.entity.Category;
+import com.JaehJunior.ecommercebackend.repository.CategoryRepository;
 
 import java.util.List;
 
@@ -14,18 +16,28 @@ public class ProductService {
 
     private final ProductRepository productRepository;
 
-    public ProductService(ProductRepository productRepository) {
+    private final CategoryRepository categoryRepository;
+
+    public ProductService(ProductRepository productRepository,
+                      CategoryRepository categoryRepository) {
         this.productRepository = productRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     // CREATE
     public Product createProduct(ProductDTO productDTO) {
+
         Product product = new Product();
 
         product.setName(productDTO.getName());
         product.setDescription(productDTO.getDescription());
         product.setPrice(productDTO.getPrice());
         product.setQuantity(productDTO.getQuantity());
+
+        Category category = categoryRepository.findById(productDTO.getCategoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+
+        product.setCategory(category);
 
         return productRepository.save(product);
     }
@@ -43,18 +55,20 @@ public class ProductService {
         productRepository.deleteById(id);
     }
 
-    public Product updateProduct(Long id, Product updatedProduct) {
-    Product product = productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Product Not found"));
+    public Product updateProduct(Long id, ProductDTO productDTO) {
 
-    if (product != null) {
-        product.setName(updatedProduct.getName());
-        product.setDescription(updatedProduct.getDescription());
-        product.setPrice(updatedProduct.getPrice());
-        product.setQuantity(updatedProduct.getQuantity());
-        
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+
+        Category category = categoryRepository.findById(productDTO.getCategoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+
+        product.setName(productDTO.getName());
+        product.setDescription(productDTO.getDescription());
+        product.setPrice(productDTO.getPrice());
+        product.setQuantity(productDTO.getQuantity());
+        product.setCategory(category);
+
         return productRepository.save(product);
     }
-
-    return null;
-}
 }
