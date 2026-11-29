@@ -1,3 +1,4 @@
+
 package com.JaehJunior.ecommercebackend.security;
 
 import jakarta.servlet.FilterChain;
@@ -13,6 +14,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.JaehJunior.ecommercebackend.entity.User;
 import com.JaehJunior.ecommercebackend.repository.UserRepository;
+
+import io.jsonwebtoken.JwtException;
 
 import java.io.IOException;
 import java.util.List;
@@ -49,37 +52,33 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
 
+            // Extracting the username also verifies the token signature and expiration.
             String email = jwtService.extractUsername(token);
 
             User user = userRepository.findByEmail(email);
 
-            if (user != null) {
+            if (user != null &&
+                    jwtService.isTokenValid(token, user.getEmail())) {
 
-                System.out.println("========== JWT FILTER ==========");
-                System.out.println("EMAIL: " + user.getEmail());
-                System.out.println("ROLE FROM DATABASE: " + user.getRole());
-                System.out.println("AUTHORITY: ROLE_" + user.getRole());
-
-                if (jwtService.isTokenValid(token, user.getEmail())) {
-
-                    UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(
-                                    user.getEmail(),
-                                    null,
-                                    List.of(
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(
+                                user.getEmail(),
+                                null,
+                                List.of(
                                         new SimpleGrantedAuthority(
-                                            "ROLE_" + user.getRole()
+                                                "ROLE_" + user.getRole()
                                         )
-                                    )
-                            );
+                                )
+                        );
 
-                    SecurityContextHolder.getContext()
-                            .setAuthentication(authentication);
-                }
+                SecurityContextHolder.getContext()
+                        .setAuthentication(authentication);
             }
 
-        } catch (Exception e) {
-            System.out.println("JWT ERROR: " + e.getMessage());
+        } catch (JwtException | IllegalArgumentException e) {
+
+            // Invalid or expired token: do not authenticate the request.
+            SecurityContextHolder.clearContext();
         }
 
         filterChain.doFilter(request, response);
