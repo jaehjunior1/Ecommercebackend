@@ -1,3 +1,4 @@
+
 package com.JaehJunior.ecommercebackend.exception;
 
 import java.util.HashMap;
@@ -12,22 +13,45 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    // HANDLE RESOURCE NOT FOUND
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<String> handleResourceNotFound(ResourceNotFoundException ex) {
+    public ResponseEntity<String> handleResourceNotFound(
+            ResourceNotFoundException ex) {
 
-        return new ResponseEntity<>(ex.getMessage(), HttpStatus.NOT_FOUND);
+        return new ResponseEntity<>(
+                ex.getMessage(),
+                HttpStatus.NOT_FOUND
+        );
     }
 
+    // HANDLE VALIDATION ERRORS
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleValidationExceptions(
-        MethodArgumentNotValidException ex) {
-            
-            Map<String, String> errors = new HashMap<>();
+            MethodArgumentNotValidException ex) {
 
-            ex.getBindingResult().getFieldErrors().forEach(error -> errors.put(error.getField(), error.getDefaultMessage()));
+        Map<String, String> errors = new HashMap<>();
 
-            return new ResponseEntity<>(errors, HttpStatus.BAD_REQUEST);
-        }
+        ex.getBindingResult().getFieldErrors().forEach(
+                error -> errors.put(
+                        error.getField(),
+                        error.getDefaultMessage()
+                )
+        );
 
-    
+        return new ResponseEntity<>(
+                errors,
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+    // HANDLE INVALID BUSINESS OPERATIONS
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> handleIllegalArgument(
+            IllegalArgumentException ex) {
+
+        return new ResponseEntity<>(
+                ex.getMessage(),
+                HttpStatus.BAD_REQUEST
+        );
+    }
 }

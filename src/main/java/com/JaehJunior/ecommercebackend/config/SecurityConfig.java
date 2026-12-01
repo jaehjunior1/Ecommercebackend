@@ -44,7 +44,8 @@ public class SecurityConfig {
                 // Public endpoints
                 .requestMatchers(
                     "/api/users/register",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/api/webhooks/paystack"
                 ).permitAll()
 
                 // Admin-only endpoint
