@@ -1,10 +1,15 @@
+
 package com.JaehJunior.ecommercebackend.service;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.client.RestClient;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.JaehJunior.ecommercebackend.entity.Order;
 import com.JaehJunior.ecommercebackend.entity.Payment;
@@ -16,6 +21,7 @@ import com.JaehJunior.ecommercebackend.repository.UserRepository;
 
 import com.JaehJunior.ecommercebackend.exception.ResourceNotFoundException;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +30,9 @@ import java.util.UUID;
 
 @Service
 public class PaymentService {
+
+    private static final Logger logger =
+            LoggerFactory.getLogger(PaymentService.class);
 
     private final RestClient paystackRestClient;
     private final OrderRepository orderRepository;
@@ -74,6 +83,7 @@ public class PaymentService {
                     "This order has already been paid");
         }
 
+        // Prevent multiple pending payments
         if (paymentRepository.existsByOrderIdAndStatus(
                 orderId, "PENDING")) {
 
@@ -190,6 +200,17 @@ public class PaymentService {
                     "Invalid verification response from Paystack");
         }
 
+        updatePaymentFromGateway(payment, order, data);
+
+        return verificationResult(payment, order);
+    }
+
+    // UPDATE PAYMENT USING PAYSTACK RESPONSE
+    private void updatePaymentFromGateway(
+            Payment payment,
+            Order order,
+            Map<?, ?> data) {
+
         String gatewayReference =
                 String.valueOf(data.get("reference"));
 
@@ -210,7 +231,7 @@ public class PaymentService {
                 .movePointRight(2)
                 .longValueExact();
 
-        if (!reference.equals(gatewayReference)) {
+        if (!payment.getReference().equals(gatewayReference)) {
             throw new IllegalArgumentException(
                     "Payment reference does not match");
         }
@@ -227,29 +248,85 @@ public class PaymentService {
                     "Payment currency does not match");
         }
 
-        if (!"success".equalsIgnoreCase(gatewayStatus)) {
+        if ("success".equalsIgnoreCase(gatewayStatus)) {
 
-            if ("failed".equalsIgnoreCase(gatewayStatus)) {
-                payment.setStatus("FAILED");
-            }
+            payment.setStatus("SUCCESS");
+            payment.setPaidAt(LocalDateTime.now());
 
-            return verificationResult(payment, order);
+            order.setPaymentStatus("PAID");
+
+        } else if ("failed".equalsIgnoreCase(gatewayStatus)) {
+
+            payment.setStatus("FAILED");
+
+        } else if ("abandoned".equalsIgnoreCase(gatewayStatus)) {
+
+            payment.setStatus("ABANDONED");
         }
-
-        if ("PAID".equals(order.getPaymentStatus())) {
-            throw new IllegalArgumentException(
-                    "This order has already been paid");
-        }
-
-        payment.setStatus("SUCCESS");
-        payment.setPaidAt(LocalDateTime.now());
-
-        order.setPaymentStatus("PAID");
 
         paymentRepository.save(payment);
         orderRepository.save(order);
+    }
 
-        return verificationResult(payment, order);
+    // AUTOMATICALLY CHECK OLD PENDING PAYMENTS EVERY 5 MINUTES
+    @Scheduled(fixedDelayString = "${payments.pending-cleanup-interval-ms:300000}")
+    @Transactional
+    public void checkExpiredPayments() {
+
+        LocalDateTime expiryTime =
+                LocalDateTime.now().minusMinutes(30);
+
+        List<Payment> expiredPayments =
+                paymentRepository.findByStatusAndCreatedAtBefore(
+                        "PENDING",
+                        expiryTime
+                );
+
+        for (Payment payment : expiredPayments) {
+
+            try {
+
+                Map response = paystackRestClient
+                        .get()
+                        .uri(
+                            "/transaction/verify/{reference}",
+                            payment.getReference()
+                        )
+                        .retrieve()
+                        .body(Map.class);
+
+                if (response == null ||
+                        !Boolean.TRUE.equals(response.get("status"))) {
+                    continue;
+                }
+
+                Object dataObject = response.get("data");
+
+                if (!(dataObject instanceof Map<?, ?> data)) {
+                    continue;
+                }
+
+                updatePaymentFromGateway(
+                        payment,
+                        payment.getOrder(),
+                        data
+                );
+
+                logger.info(
+                        "Checked expired payment: {} - Status: {}",
+                        payment.getReference(),
+                        payment.getStatus()
+                );
+
+            } catch (Exception ex) {
+
+                logger.error(
+                        "Could not check payment reference: {}",
+                        payment.getReference(),
+                        ex
+                );
+            }
+        }
     }
 
     // GET CUSTOMER PAYMENT HISTORY
