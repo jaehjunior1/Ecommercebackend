@@ -1,3 +1,4 @@
+
 package com.JaehJunior.ecommercebackend.config;
 
 import jakarta.servlet.DispatcherType;
@@ -11,6 +12,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 import com.JaehJunior.ecommercebackend.security.JwtAuthenticationFilter;
 
@@ -28,6 +34,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
             .csrf(csrf -> csrf.disable())
 
             .exceptionHandling(exception -> exception
@@ -38,20 +46,23 @@ public class SecurityConfig {
 
             .authorizeHttpRequests(auth -> auth
 
-                // Allow Spring to handle error dispatches
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 
-                // Public endpoints
                 .requestMatchers(
                     "/api/users/register",
                     "/api/auth/login",
                     "/api/webhooks/paystack"
                 ).permitAll()
 
-                // Admin-only endpoint
                 .requestMatchers("/api/users/admin").hasRole("ADMIN")
 
-                // All other endpoints require authentication
+                .requestMatchers(
+                    "/api/products",
+                    "/api/products/**",
+                    "/api/categories",
+                    "/api/categories/**"
+                ).permitAll()
+
                 .anyRequest().authenticated()
             )
 
@@ -61,6 +72,33 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+
+        CorsConfiguration configuration = new CorsConfiguration();
+
+        configuration.setAllowedOrigins(
+            List.of("http://localhost:5173")
+        );
+
+        configuration.setAllowedMethods(
+            List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
+        );
+
+        configuration.setAllowedHeaders(
+            List.of("Authorization", "Content-Type", "Accept")
+        );
+
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source =
+            new UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration("/**", configuration);
+
+        return source;
     }
 
     @Bean
